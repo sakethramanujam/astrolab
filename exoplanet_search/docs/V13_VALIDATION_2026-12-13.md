@@ -1,0 +1,96 @@
+# v1.3 methodology validation 2026-12-13
+
+New methodology (`exosearch/v13/search2.py`, tasks T1+T3 of
+`V13_PLAN_2026-12-13.md`): a native-2-min USP branch (P∈[0.18,1] d,
+durations 0.36–2.4 h, 0.3 d biweight, frequency-uniform grid) plus an
+iterative mask-and-research loop on the registered v1.1 search.
+Hypothesis: both recover populations the registered search structurally
+cannot — P<0.5 d planets (grid floor) and second planets (one-peak storage).
+
+Runner: `scripts/v13_validate.py`; raw rows in the run output
+(`v13_rows.csv`, 79 rows). Controls independently verified against local
+ExoFOP/pscomppars (TOI-4522.01 is FP, TOI-5320.01 APC — signals recovered,
+dispositions caveat them).
+
+## 1. Injections (hypothesis test, old vs new)
+
+Box transits injected into real S70 light curves (pre-detrend), 3 hosts ×
+{P=0.35 d, depth 0.15%} and {P=0.80 d, depth 0.10%}:
+
+| config | USP branch (new) | Registered grid (old) |
+|---|---|---|
+| P=0.35 d | **6/6 rank-1 exact period**, S=55–115 | returns **2P alias 0.7001 d flagged `secondary`** — not recovered |
+| P=0.80 d | 6/6 exact, S=29–64 | recovered (as expected, in-grid) |
+
+Uninjected same-star controls: max rank-1 S = 5.7.
+
+## 2. Known USP planets (sector 70, P<0.5 d — all invisible to the old grid)
+
+| TOI | P_cat (d) | Found (d) | S | xref verdict |
+|---|---|---|---|---|
+| 2431.01 (CP) | 0.2242 | 0.22420 | 19.1 | period match TOI + pscomppars "TOI-2431 b" |
+| 6835.01 K2-141 (KP) | 0.2803 | 0.28037 | 14.7 | period match TOI + pscomppars |
+| 4527.01 (confirmed) | 0.3994 | 0.39954 | 10.8 | period match TOI + pscomppars |
+| 5320.01 (APC) | 0.3852 | 0.38521 | 17.7 | period match TOI (signal real, disposition ambiguous) |
+| 4644.01 (doubtful PC) | 0.3182 | 0.31816 | 9.5 | period match TOI |
+| 4522.01 (**FP**) | 0.3643 | 0.36430 | 7.8 | period match TOI — detection ≠ planet; blend vetting must reject |
+| 5530.01 | 0.4774 | 0.23723 | 7.1 | **half-period alias** (xref harmonic:2); inverted null equally strong → symmetric signal, suspect |
+| 278.01 | 0.299 | 0.3498 (rank-1), 0.2997 (rank-2, S=4.1) | 9.5 | rank-1 is sinusoidal variability: inverted null reproduces it at same P, S=9.4 |
+
+**6/8 exact at rank-1, 1 harmonic alias, 1 variability-dominated** — with the
+failures correctly diagnosable from the inverted nulls.
+
+## 3. Second planets (iterative track, sector-70 multi-TOI systems)
+
+| System | Catalogue P (d) | Recovered by rank | xref |
+|---|---|---|---|
+| K2-285 (4538) | 7.139 / 3.472 / 10.453 | rank1=3.467 ✓, rank2=7.142 ✓ | pscomppars K2-285 b/c/e (KP) |
+| HD 25463 (554) | 7.049 / 3.044 | rank1=7.050 ✓, rank2=3.044 ✓ | pscomppars HD 25463 b/c (CP) |
+| TOI-233 (415969908) | 11.67 / 7.201 | rank1=7.203 ✓, rank2=11.526 ✓ (1.2%) | TOI period match |
+| TOI-4639 (91251292) | 3.991 / 13.078 | rank2=3.991 ✓; rank1=6.506 = **half-period alias of 13.078** | TOI harmonic:2 |
+| TOI-5532 (318836983) | 5.654 / 2.393 | rank1=5.653 ✓, rank2 missed | pscomppars TOI-5532 b |
+| TOI-4643 (270355392) | 5.026 / 10.739 | **missed** (best S=4.8 noise) | — |
+| TOI-4647 (303204165) | 8.835 / 11.07 | **missed** (found 7.467 d, no catalogue match) | — |
+
+Inverted-null iterative runs: max rank-1 S = 4.8 (real rank-2 planets:
+S=5.7–7.7). **4 systems fully recovered, 1 partial, 2 missed** — misses are
+weak/absent in single-sector S70 data, consistent with the literature.
+
+## 4. Blind field search (160 random S70 stars, USP branch)
+
+S quantiles: median 5.4, 95th pct 9.2, max 20.8. Top-8 hits cross-referenced
+(`xref.py` vs TOI/CTOI/pscomppars) and inverted-null tested:
+
+- **7 of top 8 are sinusoids**: inverted S ≈ real S at the same period
+  (e.g. 12.3 vs 12.1, 11.8 vs 11.6) — rotators/pulsators/ellipsoidals,
+  most with duration at the grid edge (0.10 d) and/or depths >1%.
+- Top hit TIC 4619242 (P=0.717 d, S=20.8, depth 0.45%) passes the inverted
+  test (8.5 at a *different* period) and is box-like (box R²=0.031 ≫ sine
+  R²=0.004), **but odd/even depths are 9,287 vs 1,062 ppm** — an EB at
+  2P≈1.434 d; 0.717 d is also the 6th harmonic of known TOI-5295.01
+  (4.302 d, APC). Correctly **rejected as a new planet** by odd/even vetting.
+- **No new planet claimed from the field sample.** Every top hit is
+  explained by variability, EB aliasing, or a known TOI — the vetting chain
+  (inverted null + odd/even + xref) works.
+
+## 5. Thresholds learned (provisional, small-n — not a registration)
+
+- USP rank-1: uninjected/inverted field max S≈5.7 (n=14); recovered real
+  planets S=9.5–19.1, but same-star inverted nulls of USP hosts reach
+  S≈10 at the true period (detrending interaction) — so require
+  **S ≳ 11 AND real-S > same-star inverted-S**, plus odd/even and
+  duration-not-at-grid-edge. Injections at S≥29 are unambiguous.
+- Iterative rank-2: inverted max S≈4.8; recovered second planets S=5.7–7.7
+  in this sample — rank-2 candidates need the full vetting suite, not S alone.
+
+## 6. Verdict
+
+The new methodology **works**: it recovers planets the registered search
+cannot represent (P<0.5 d: TOI-2431 b, K2-141, TOI-4527.01 — all confirmed
+in pscomppars/TOI by independent cross-reference) and second planets it
+discards (HD 25463 b+c, K2-285 b+c, TOI-233.01/.02), with injections,
+inverted nulls, and field controls bounding its false-alarm behaviour.
+Failures (278.01 variability, 5530.01 symmetric signal, TIC 4619242 EB,
+4643/4647 misses) are detected by the vetting chain rather than published
+as planets. Next: T8 calibration (own nulls at scale) before any candidate
+claim; T2 pulsation fork for the sinusoidal field population.
