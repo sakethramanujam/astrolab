@@ -27,9 +27,6 @@ MULTI_CONTROLS = [
     (270355392, [5.026, 10.739]), (303204165, [8.835, 11.07]),
     (318836983, [5.654, 2.393]),
 ]
-FIELD_TICS = [2733409, 2733520, 2761023, 300000001]  # replaced below by real directory picks if missing
-
-
 def period_match(p_found, p_cat, tol=0.01):
     if p_found is None or not np.isfinite(p_found) or p_cat <= 0:
         return False

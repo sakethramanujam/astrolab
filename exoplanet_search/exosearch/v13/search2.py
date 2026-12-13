@@ -56,16 +56,20 @@ def load_star(path):
     return t, f / med, e / med, good, meta, dumps
 
 
-def prepare_usp(t, f, e, cfg, window=0.3):
-    """Prewhiten (>5 c/d, comb-guarded) + biweight detrend at USP-matched window; NO binning."""
+def prepare_usp(t, f, e, cfg, window=0.3, prewhiten_on=True):
+    """Prewhiten (>5 c/d, comb-guarded) + biweight detrend at USP-matched window; NO binning.
+    prewhiten_on=False is the fast screening pass (hits get a full re-run)."""
     kernels.install()
-    f2, pwlog = prewhiten(t, f, cfg["prewhiten"], None)
+    if prewhiten_on:
+        f2, pwlog = prewhiten(t, f, cfg["prewhiten"], None)
+    else:
+        f2, pwlog = f, dict(prewhiten_n=0, prewhiten_comb=0, prewhiten_terms="[]", prewhiten_comb_freqs="[]", prewhiten_off=True)
     tf, ff, ef, _, _ = lightcurve.detrend(t, f2, e, window=window, gap_trim=0.3)
     tb, fb, eb = lightcurve.bin_lc(tf, ff, ef, minutes=2.0)  # ~native cadence, uniform grid
     return dict(flat=(tf, ff, ef), binned=(tb, fb, eb), pw=pwlog)
 
 
-def bls_best(tb, fb, tflat, fflat, periods, durations, dumps=None, window_d=0.1):
+def bls_best(tb, fb, tflat, fflat, periods, durations, dumps=None):
     """BLS scan (snr objective, CDPP-scaled errors) + exact-box S at the best peak.
 
     Mirrors v11.search's statistic: S = depth_exact*sqrt(N_tr)/CDPP_D * sqrt(1-D/P)
@@ -85,9 +89,6 @@ def bls_best(tb, fb, tflat, fflat, periods, durations, dumps=None, window_d=0.1)
         smax_all = np.maximum(smax_all, p)
         i = int(np.argmax(p))
         Pg, t0 = float(periods[i]), float(r.transit_time[i])
-        eb_ = search11.exact_box(tb, fb, np.full(tb.size, bin_d), Pg, t0, D, dumps, window_d)
-        # exact_box needs per-point errors only for weights; flat weights == unweighted means here,
-        # so recompute with the real error array passed by caller via closure-free path below.
         cand = dict(period=Pg, t0=t0, duration=D, S_scan=float(p[i]), cdpp_d=float(cd), beta_d=float(beta), _idx=i)
         if best is None or cand["S_scan"] > best["S_scan"]:
             best = cand
@@ -147,7 +148,7 @@ def inject_model(t, P, depth, t0, duration):
 
 
 def analyse_file(path, mode="usp", invert=False, job_extra=None, cfg=None, max_rank=3,
-                 s_min=(5.0, 5.0, 5.0), mask_mult=1.5, inject=None):
+                 s_min=(5.0, 5.0, 5.0), mask_mult=1.5, inject=None, prewhiten_on=True):
     """Run one search track on one SPOC FITS file -> list of row dicts (rank-ordered).
 
     inject: optional dict(P, depth, t0_frac, duration) multiplying the good-cadence flux
@@ -164,7 +165,7 @@ def analyse_file(path, mode="usp", invert=False, job_extra=None, cfg=None, max_r
                 mode=mode, invert=bool(invert))
     rows = []
     if mode == "usp":
-        d = prepare_usp(tg, fg, eg, cfg)
+        d = prepare_usp(tg, fg, eg, cfg, prewhiten_on=prewhiten_on)
         r = usp_search(d, dumps, cfg)
         r.update(base, rank=1)
         r.update({f"pw_{k}": v for k, v in d["pw"].items() if k != "prewhiten_terms"})
@@ -217,8 +218,7 @@ def analyse_file(path, mode="usp", invert=False, job_extra=None, cfg=None, max_r
 
 
 def find_lc(sector, tic):
-    from .. import batch
-    # batch.lc_path needs a manifest fname; fall back to globbing the local sector dir.
+    # glob the local sector dir directly (batch.lc_path needs a manifest fname).
     d = Path("/media/nfs01/astro_data/tess") / f"s{int(sector):04d}" / "lc"
     hits = sorted(p for p in d.glob("*.fits") if f"-{int(tic):016d}-" in p.name)
     if not hits:
