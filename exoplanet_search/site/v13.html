@@ -1,47 +1,136 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Astrolab v1.3 — USP &amp; second-planet search</title>
+<title>Astrolab v1.3 — USP &amp; second-planet search (interactive)</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 <style>
- body{font-family:system-ui,sans-serif;margin:2rem auto;max-width:1000px;padding:0 1rem;color:#1a1a1a;line-height:1.5}
+ body{font-family:system-ui,sans-serif;margin:2rem auto;max-width:1060px;padding:0 1rem;color:#1a1a1a;line-height:1.5}
  h1{font-size:1.5rem} h2{margin-top:2rem}
  img{max-width:100%;border:1px solid #ddd;border-radius:6px}
  table{border-collapse:collapse;font-size:.85rem;margin:.5rem 0} th,td{border:1px solid #ccc;padding:4px 8px;text-align:right}
  th{background:#f0f3f7} td:first-child,th:first-child{text-align:left}
  .verdict{background:#eef6ee;border:1px solid #b5d8b5;border-radius:6px;padding:.6rem 1rem}
  .muted{color:#666;font-size:.85rem} progress{width:100%;height:1.2rem}
+ .controls{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.4rem 0}
+ button.tog{border:1px solid #999;background:#fff;border-radius:4px;padding:.25rem .6rem;cursor:pointer}
+ button.tog[aria-pressed="false"]{opacity:.45;text-decoration:line-through}
+ select,input[type=range]{font-size:1rem}
 </style></head><body>
 <p><a href="index.html">← Astrolab home</a></p>
 <h1>v1.3 search tracks: ultra-short-period &amp; second planets</h1>
-<p class="muted">Generated 2026-12-13T20:50:01Z · sector-70 USP screen in progress · regenerate with <code>python -m scripts.v13_site</code></p>
+<p class="muted">Interactive page — hover for values, drag to zoom, scroll to zoom, double-click to reset.
+Generated 2026-12-13T20:51:46Z · sector-70 USP screen in progress.</p>
 <div class="verdict"><strong>Verdict:</strong> the new tracks recover planets the registered search cannot represent —
 TOI-2431 b (P=0.224 d), K2-141, TOI-4527.01 (USP, cross-confirmed in TOI/pscomppars) and second planets
 HD 25463 b+c, K2-285 b+c — with injections, inverted nulls and a 160-star field search bounding
-false alarms. No new planet is claimed from the field sample; top hits vet as sinusoids/EBs.
-See <code>docs/V13_VALIDATION_2026-12-13.md</code> in the repository.</div>
+false alarms. No new planet is claimed from the field sample; top hits vet as sinusoids/EBs.</div>
 
-<h2>Folded light curves</h2>
-<img src="assets/v13_folded_candidates.png" alt="Folded light curves: two recovered USP controls, EB suspect, sinusoid">
-<h2>S distributions &amp; inverted nulls</h2>
-<img src="assets/v13_S_distributions.png" alt="Field S distribution and real vs inverted S for USP controls">
-<h2>Second-planet recovery</h2>
-<img src="assets/v13_multi_recovery.png" alt="Catalogue vs found periods for multi-planet systems">
+<h2>Folded light curves (interactive)</h2>
+<div class="controls"><label>Candidate <select id="cand-sel"></select></label>
+<button class="tog" data-trace="box" aria-pressed="true">box</button>
+<button class="tog" data-trace="batman" aria-pressed="true">batman</button>
+<button class="tog" data-trace="sine" aria-pressed="true">sine</button>
+<span class="muted">Click a legend entry or these buttons to toggle models; drag a box to zoom into the transit.</span></div>
+<div id="folded"></div>
+
+<h2>S distributions &amp; inverted nulls (interactive)</h2>
+<div class="controls"><label>Threshold S <input id="thr" type="range" min="4" max="16" step="0.25" value="11"> <b id="thr-val">11.0</b></label>
+<span class="muted">Stars above the line in the left panel would pass this provisional cut (screening values).</span></div>
+<div id="sdist"></div>
+<div id="ctlbars"></div>
+
+<h2>Second-planet recovery (interactive)</h2>
+<div id="multi"></div>
+
+<h2>Sector 70 screen scatter (interactive)</h2>
+<div id="screen"></div>
+<p class="muted">Hover any point for TIC / period / S. Colour = above provisional threshold.
+Snapshot at generation time; regenerate with <code>python -m scripts.v13_site</code>.</p>
+<progress id="prog" max="12797" value="2304"></progress>
+<p><span id="prog-text">2304 / 12797 stars screened</span> · <span id="gen"></span></p>
+
 <h2>Candidate simulations (batman vs sine vs EB-at-2P)</h2>
 <table><thead><tr><th>label</th><th>tic</th><th>period</th><th>S</th><th>rp_earth</th><th>fit_b</th><th>fit_aR</th><th>depth_odd</th><th>depth_even</th><th>verdict</th><th>fwd_recovered</th></tr></thead><tbody><tr><td>TOI-2431 b (control)</td><td>258804746</td><td>0.22420</td><td>19.1</td><td>1.57</td><td>0.0</td><td>3</td><td>446</td><td>460</td><td>EB@2P</td><td>True</td></tr><tr><td>K2-141/6835 (control)</td><td>301235044</td><td>0.28037</td><td>14.7</td><td>1.70</td><td>0.0</td><td>3</td><td>489</td><td>440</td><td>EB@2P</td><td>True</td></tr><tr><td>field top hit (EB suspect)</td><td>4619242</td><td>0.71707</td><td>20.8</td><td>4.27</td><td>0.6</td><td>3</td><td>9287</td><td>1062</td><td>EB@2P</td><td>True</td></tr><tr><td>field S=12.1</td><td>5796540</td><td>0.22869</td><td>12.1</td><td>3.43</td><td>0.0</td><td>3</td><td>30630</td><td>30316</td><td>sine/variable</td><td>True</td></tr><tr><td>field S=11.6</td><td>346537908</td><td>0.25346</td><td>11.6</td><td>5.83</td><td>0.0</td><td>3</td><td>42042</td><td>43934</td><td>sine/variable</td><td>True</td></tr><tr><td>field S=11.1 (inv stronger)</td><td>302545449</td><td>0.66970</td><td>11.1</td><td>10.18</td><td>0.0</td><td>3</td><td>6332</td><td>5956</td><td>sine/variable</td><td>True</td></tr><tr><td>TOI-5530.01 (alias suspect)</td><td>244170332</td><td>0.23723</td><td>7.1</td><td>0.90</td><td>0.85</td><td>3</td><td>260</td><td>231</td><td>sine/variable</td><td>True</td></tr></tbody></table>
-<p class="muted">chi² comparison plus odd/even depths decide the verdict column; every fitted candidate was
-forward-injected into a quiet host (TIC 2733409) and recovered by the USP branch (<code>fwd_recovered</code>).</p>
+<p class="muted">Every fitted candidate was forward-injected into a quiet host and recovered by the USP branch.</p>
 
-<h2>Sector 70 USP screen — live progress (at generation time)</h2>
-<p><span id="prog-text">1896 / 12797 stars</span></p>
-<progress id="prog" max="12797" value="1896"></progress>
-<h3>Top screen hits so far (unvetted — inverted-null + odd/even vetting pending)</h3>
-<table><thead><tr><th>tic</th><th>period</th><th>S</th><th>sde</th><th>depth</th><th>duration</th></tr></thead><tbody><tr><td>52124859.0</td><td>0.93635</td><td>4565.1</td><td>7.7</td><td>115288</td><td>0.08</td></tr><tr><td>26177536.0</td><td>0.92334</td><td>2317.4</td><td>4.5</td><td>71765398</td><td>0.015</td></tr><tr><td>15940209.0</td><td>0.44932</td><td>1675.7</td><td>4.2</td><td>19783</td><td>0.1</td></tr><tr><td>3921749.0</td><td>0.93520</td><td>1367.9</td><td>6.9</td><td>84518</td><td>0.08</td></tr><tr><td>46680018.0</td><td>0.97310</td><td>959.7</td><td>2.2</td><td>11137625</td><td>0.015</td></tr><tr><td>58544614.0</td><td>0.92765</td><td>855.3</td><td>5.2</td><td>30335643</td><td>0.015</td></tr><tr><td>15940211.0</td><td>0.80131</td><td>834.6</td><td>4.0</td><td>2270279</td><td>0.015</td></tr><tr><td>9054370.0</td><td>0.79751</td><td>639.8</td><td>9.2</td><td>17338</td><td>0.04</td></tr><tr><td>58719708.0</td><td>0.60327</td><td>504.5</td><td>5.7</td><td>21367</td><td>0.1</td></tr><tr><td>3816260.0</td><td>0.93670</td><td>487.3</td><td>5.9</td><td>19180</td><td>0.1</td></tr><tr><td>46476666.0</td><td>0.94022</td><td>394.1</td><td>6.2</td><td>35937661</td><td>0.015</td></tr><tr><td>58108085.0</td><td>0.64273</td><td>357.7</td><td>8.7</td><td>23745</td><td>0.04</td></tr><tr><td>29053989.0</td><td>0.66160</td><td>197.5</td><td>9.2</td><td>55232</td><td>0.06</td></tr><tr><td>9803239.0</td><td>0.95808</td><td>124.4</td><td>3.1</td><td>7348454</td><td>0.015</td></tr><tr><td>10756751.0</td><td>0.87198</td><td>106.2</td><td>7.3</td><td>21163</td><td>0.08</td></tr></tbody></table>
-<p class="muted">Screening pass without prewhitening; hits get full re-runs. Thresholds are provisional
-(not a registration): see the validation doc. <span id="gen"></span></p>
+<h2>Static figures (print/fallback)</h2>
+<img src="assets/v13_folded_candidates.png" alt="Folded light curves"><br>
+<img src="assets/v13_S_distributions.png" alt="S distributions"><br>
+<img src="assets/v13_multi_recovery.png" alt="Recovery scatter">
 <script>
-async function refresh(){try{const r=await fetch('data/v13_status.json');const s=await r.json();
+const CFG={responsive:true, displaylogo:false};
+let folded=[];
+async function loadFolded(){
+ const r=await fetch('data/v13_folded.json'); folded=await r.json();
+ const sel=document.getElementById('cand-sel');
+ folded.forEach((c,i)=>{const o=document.createElement('option');o.value=i;o.textContent=c.label+' (TIC '+c.tic+')';sel.appendChild(o);});
+ sel.onchange=()=>drawFolded(+sel.value); drawFolded(0);
+ document.querySelectorAll('button.tog').forEach(b=>b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';
+   b.setAttribute('aria-pressed',on); toggleTrace(b.dataset.trace,on);});
+}
+function traces(c){
+ const t=[{x:c.x,y:c.y,error_y:{type:'data',array:c.e,visible:true},mode:'markers',name:'folded (binned)',marker:{color:'#333',size:5}}];
+ if(c.box_y) t.push({x:c.box_x,y:c.box_y,mode:'lines',name:'box',line:{color:'#c0392b',width:2}});
+ if(c.batman_y) t.push({x:c.box_x,y:c.batman_y,mode:'lines',name:'batman',line:{color:'#2471a3',dash:'dash'}});
+ if(c.sine_y) t.push({x:c.box_x,y:c.sine_y,mode:'lines',name:'sine',line:{color:'#229954'}});
+ return t;
+}
+function drawFolded(i){
+ const c=folded[i]; const vis={box:true,batman:true,sine:true};
+ document.querySelectorAll('button.tog').forEach(b=>{vis[b.dataset.trace]=b.getAttribute('aria-pressed')==='true';});
+ const tr=traces(c).filter(t=>t.name==='folded (binned)'||vis[t.name]);
+ Plotly.react('folded',tr,{title:c.label+' — P='+c.period.toFixed(5)+' d, S='+c.S.toFixed(1),
+  xaxis:{title:'phase offset (d)'},yaxis:{title:'rel. flux'},legend:{orientation:'h'}},CFG);
+}
+function toggleTrace(name,on){
+ const c=folded[document.getElementById('cand-sel').value];
+ Plotly.react('folded',traces(c).filter(t=>t.name==='folded (binned)'||({box:name==='box'?on:true,batman:name==='batman'?on:true,sine:name==='sine'?on:true}[t.name])),
+  {title:c.label+' — P='+c.period.toFixed(5)+' d, S='+c.S.toFixed(1),xaxis:{title:'phase offset (d)'},yaxis:{title:'rel. flux'},legend:{orientation:'h'}},CFG);
+ document.querySelectorAll('button.tog').forEach(b=>{if(b.dataset.trace!==name)return;});
+}
+async function loadS(){
+ const r=await fetch('data/v13_field.json'); const d=await r.json();
+ const draw=(thr)=>{
+  Plotly.react('sdist',[{x:d.S,type:'histogram',nbinsx:30,marker:{color:'#2471a3'},name:'160 field stars'},
+   {x:[thr,thr],y:[0,60],mode:'lines',line:{color:'#c0392b',dash:'dash'},name:'threshold'}],
+   {title:'Field screen S distribution',xaxis:{title:'rank-1 S'},yaxis:{title:'stars'},bargap:0.05,
+    shapes:[{type:'line',x0:5.7,x1:5.7,y0:0,y1:60,line:{color:'#111',dash:'dot'}}]},CFG);
+  document.getElementById('thr-val').textContent=Number(thr).toFixed(2);
+  const above=d.S.filter(s=>s>=thr).length;
+  document.getElementById('thr-val').textContent=Number(thr).toFixed(2)+' ('+above+'/'+d.S.length+' above)';
+ };
+ const rng=document.getElementById('thr'); rng.oninput=()=>draw(+rng.value); draw(+rng.value);
+ const x=d.controls.map(c=>String(c.tic).slice(-6));
+ Plotly.react('ctlbars',[
+  {x:x,y:d.controls.map(c=>c.real),type:'bar',name:'real',marker:{color:'#2471a3'}},
+  {x:x,y:d.controls.map(c=>c.inv),type:'bar',name:'inverted null',marker:{color:'#c0392b'}}],
+  {title:'USP controls: real vs inverted S',xaxis:{title:'TIC (last 6 digits)'},yaxis:{title:'rank-1 S'},barmode:'group'},CFG);
+}
+async function loadMulti(){
+ const r=await fetch('data/v13_multi.json'); const pts=await r.json();
+ const by=s=>pts.filter(p=>p.status===s);
+ const mk=(arr,color,mark)=>({x:arr.map(p=>p.pcat),y:arr.map(p=>p.pfound||p.pcat),mode:'markers',name:arr[0]&&arr[0].status,
+   marker:{color,symbol:mark,size:11,line:{color:'#111'}},text:arr.map(p=>'TIC '+p.tic+' catalogue '+p.pcat+' d'),
+   hovertemplate:'%{text}<br>found %{y:.3f} d<extra></extra>'});
+ Plotly.react('multi',[mk(by('recovered'),'#2471a3','circle'),mk(by('missed'),'#c0392b','x'),mk(by('extra'),'#888','square'),
+  {x:[0.5,60],y:[0.5,60],mode:'lines',line:{color:'#111',dash:'dash'},name:'1:1'}],
+  {title:'Iterative search: catalogue vs found periods',xaxis:{title:'catalogue period (d)',type:'log'},
+   yaxis:{title:'found period (d)',type:'log'},legend:{orientation:'h'}},CFG);
+}
+async function loadScreen(){
+ const r=await fetch('data/v13_screen.json'); const pts=await r.json();
+ const lo=pts.filter(p=>p.S<11), hi=pts.filter(p=>p.S>=11);
+ const mk=(arr,color,name)=>({x:arr.map(p=>p.period),y:arr.map(p=>p.S),mode:'markers',name,
+   marker:{color,size:6,opacity:.75},text:arr.map(p=>'TIC '+p.tic+'<br>P='+p.period.toFixed(4)+' d<br>S='+p.S.toFixed(1)),
+   hovertemplate:'%{text}<extra></extra>'});
+ Plotly.react('screen',[mk(lo,'#2471a3','S<11'),mk(hi,'#e67e22','S>=11')],
+  {title:'Sector 70 USP screen: S vs period ('+pts.length+' stars so far)',
+   xaxis:{title:'period (d)',type:'log'},yaxis:{title:'S',type:'log'},
+   shapes:[{type:'line',x0:0.18,x1:1.0,y0:11,y1:11,line:{color:'#c0392b',dash:'dash'}}],legend:{orientation:'h'}},CFG);
+}
+async function refreshProg(){try{const r=await fetch('data/v13_status.json');const s=await r.json();
  document.getElementById('prog').value=s.stars_done;
- document.getElementById('prog-text').textContent=s.stars_done+' / '+s.stars_total+' stars';
- document.getElementById('gen').textContent='Status generated '+s.generated_at;}catch(e){}}
-refresh(); setInterval(refresh,30000);
+ document.getElementById('prog-text').textContent=s.stars_done+' / '+s.stars_total+' stars screened';
+ document.getElementById('gen').textContent='status generated '+s.generated_at;}catch(e){}}
+loadFolded(); loadS(); loadMulti(); loadScreen(); refreshProg(); setInterval(refreshProg,30000);
 </script>
 </body></html>

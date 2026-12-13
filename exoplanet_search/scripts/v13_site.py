@@ -1,9 +1,13 @@
-"""Build the v1.3 browser results page into site/v13.html (+ site/data/v13_status.json).
+"""Build the v1.3 browser results page into site/v13.html (+ site/data/v13_*.json).
+
+Interactive page (Plotly via CDN): candidate folded-curve explorer with model
+toggles, S-distribution with threshold slider, multi-planet recovery scatter,
+and the sector screen scatter (hover a point for TIC/S/period).
+Static PNG figures remain below as fallback/print versions.
 
   python -m scripts.v13_site            # uses /tmp/opencode/v13 run outputs
-Self-contained page (no external assets beyond the three figure PNGs copied
-into site/assets/). Privacy-guard safe: no hostnames, IPs or local paths.
-Re-run to refresh sector-run progress.
+Privacy-guard safe: no hostnames, IPs or local paths in site files.
+Re-run to refresh sector-run progress and the screen scatter.
 """
 from __future__ import annotations
 
@@ -14,11 +18,26 @@ import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
+
+from exosearch import density, stellar
+from exosearch.v13 import search2
+from exosearch.v11 import settings
 
 SITE = Path(__file__).resolve().parents[1] / "site"
 FIGS = Path(__file__).resolve().parents[1] / "docs" / "figures"
 DATA = Path("/tmp/opencode/v13")
+
+CANDIDATES = [  # tic, label (folded explorer)
+    (258804746, "TOI-2431 b (control, recovered)"),
+    (301235044, "K2-141 / TOI-6835.01 (control)"),
+    (4619242, "TIC 4619242 (EB suspect)"),
+    (5796540, "TIC 5796540 (sinusoid)"),
+    (346537908, "TIC 346537908 (sinusoid)"),
+    (302545449, "TIC 302545449 (sinusoid)"),
+    (244170332, "TIC 244170332 / TOI-5530.01 (suspect)"),
+]
 
 
 def _table(df: pd.DataFrame, cols, fmt=None) -> str:
@@ -29,9 +48,7 @@ def _table(df: pd.DataFrame, cols, fmt=None) -> str:
         cells = []
         for c in cols:
             v = r.get(c)
-            if pd.isna(v) if not isinstance(v, (list, str)) else False:
-                cells.append("<td></td>")
-            elif c in fmt:
+            if c in fmt:
                 cells.append(f"<td>{fmt[c](v)}</td>")
             else:
                 cells.append(f"<td>{html.escape(str(v))}</td>")
@@ -39,10 +56,54 @@ def _table(df: pd.DataFrame, cols, fmt=None) -> str:
     return f"<table><thead><tr>{head}</tr></thead><tbody>{''.join(body)}</tbody></table>"
 
 
+def folded_json(sector=70):
+    """Binned folded profiles + box/batman/sine model curves per candidate (JSON-safe)."""
+    cfg = settings.cfg()
+    out = []
+    for tic, label in CANDIDATES:
+        t, f, e, good, meta, dumps = search2.load_star(search2.find_lc(sector, tic))
+        d = search2.prepare_usp(t[good], f[good], e[good], cfg)
+        best = search2.usp_search(d, dumps, cfg)
+        P, t0, dur = best["period"], best["t0"], best["duration"]
+        tf, ff, ef = d["flat"]
+        ph = ((tf - t0 + 0.5 * P) % P) - 0.5 * P
+        win = np.abs(ph) < max(3 * dur, 0.15 * P)
+        edges = np.linspace(ph[win].min(), ph[win].max(), 41)
+        xs, ys, es = [], [], []
+        for i in range(len(edges) - 1):
+            m = win & (ph >= edges[i]) & (ph < edges[i + 1])
+            if m.sum() >= 3:
+                xs.append(float(0.5 * (edges[i] + edges[i + 1])))
+                ys.append(float(np.median(ff[m]) - 1))
+                es.append(float(np.std(ff[m]) / np.sqrt(m.sum())))
+        xx = np.linspace(min(xs), max(xs), 200)
+        box_y = np.where(np.abs(xx) < dur / 2, -best["depth"], 0.0)
+        # batman (a/R* from duration, b=0.3 illustrative)
+        bm_y = None
+        try:
+            u = stellar.quad_ld(meta.get("teff"), meta.get("logg"))
+            k = np.sqrt(max(best["depth"], 1e-6))
+            aR = float(np.clip(np.sqrt((1 + k) ** 2 - 0.3 ** 2) * P / (np.pi * dur), 1.5, 100))
+            bm_y = (density.model(t0 + xx, t0, P, k, aR, 0.3, u) - 1).tolist()
+        except Exception:
+            pass
+        # sine fit on window points
+        tw, fw = tf[win], ff[win] - 1.0
+        X = np.column_stack([np.ones_like(tw), np.sin(2 * np.pi * (tw - t0) / P), np.cos(2 * np.pi * (tw - t0) / P)])
+        coef, *_ = np.linalg.lstsq(X, fw, rcond=None)
+        sine_y = (coef[0] + coef[1] * np.sin(2 * np.pi * xx / P) + coef[2] * np.cos(2 * np.pi * xx / P)).tolist()
+        out.append(dict(tic=tic, label=label, period=P, S=best["S"], depth=best["depth"], duration=dur,
+                        x=xs, y=ys, e=es, box_x=xx.tolist(), box_y=box_y.tolist(),
+                        batman_y=bm_y, sine_y=sine_y))
+        print(f"folded {label}: P={P:.5f} S={best['S']:.1f}", flush=True)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data-dir", default=str(DATA))
     ap.add_argument("--sector-total", type=int, default=12797)
+    ap.add_argument("--skip-folded", action="store_true", help="reuse existing v13_folded.json")
     a = ap.parse_args()
     data = Path(a.data_dir)
     (SITE / "assets").mkdir(parents=True, exist_ok=True)
@@ -51,15 +112,48 @@ def main():
         shutil.copy2(FIGS / name, SITE / "assets" / name)
 
     sims = pd.read_csv(data / "simulations.csv") if (data / "simulations.csv").exists() else pd.DataFrame()
+    rows = pd.read_csv(data / "v13_rows.csv") if (data / "v13_rows.csv").exists() else pd.DataFrame()
+    field = pd.read_csv(data / "field160_usp.csv") if (data / "field160_usp.csv").exists() else pd.DataFrame()
     screen_path = data / "sector0070_usp_screen.csv"
     screen = pd.read_csv(screen_path) if screen_path.exists() else pd.DataFrame()
-    n_done = int((screen["rank"] == 1).sum()) if len(screen) and "rank" in screen else 0
-    top = (screen[screen["rank"] == 1].nlargest(15, "S")[["tic", "period", "S", "sde", "depth", "duration"]]
-           if len(screen) else pd.DataFrame())
+    scr1 = screen[screen["rank"] == 1] if len(screen) and "rank" in screen else pd.DataFrame()
+    n_done = int(len(scr1))
+    top = scr1.nlargest(15, "S")[["tic", "period", "S", "sde", "depth", "duration"]] if len(scr1) else pd.DataFrame()
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     status = dict(generated_at=now, sector=70, stars_done=n_done, stars_total=a.sector_total,
                   frac_done=round(n_done / max(a.sector_total, 1), 4))
+    (SITE / "data").mkdir(parents=True, exist_ok=True)
     (SITE / "data" / "v13_status.json").write_text(json.dumps(status, indent=1))
+    (SITE / "data" / "v13_screen.json").write_text(json.dumps(
+        [dict(tic=int(r.tic), period=float(r.period), S=float(r.S))
+         for r in scr1.itertuples() if pd.notna(r.period) and pd.notna(r.S)]))
+    (SITE / "data" / "v13_field.json").write_text(json.dumps(
+        dict(S=[float(x) for x in field.S.dropna()] if len(field) else [],
+             controls=[dict(tic=int(t), real=float(g[g.tag.str.startswith("uspctl:")].S.iloc[0]),
+                            inv=float(g[g.tag.str.startswith("uspctl-inv")].S.iloc[0]))
+                       for t, g in rows.groupby("tic")
+                       if any(g.tag.str.startswith("uspctl:")) and any(g.tag.str.startswith("uspctl-inv"))]
+             if len(rows) else [])))
+    multi_cats = {262715204: [7.139, 3.472, 10.453], 407966340: [7.049, 3.044], 415969908: [11.67, 7.201],
+                  91251292: [3.991, 13.078], 270355392: [5.026, 10.739], 303204165: [8.835, 11.07],
+                  318836983: [5.654, 2.393]}
+    multi_pts = []
+    if len(rows):
+        mrows = rows[rows.tag == "multi"]
+        for tic, ps in multi_cats.items():
+            found = mrows[mrows.tic == tic].period.dropna().tolist()
+            for pc in ps:
+                hit = next((f for f in found if abs(f / pc - 1) < 0.02 or abs(f * 2 / pc - 1) < 0.02), None)
+                multi_pts.append(dict(tic=int(tic), pcat=pc, pfound=float(hit) if hit else None,
+                                      status="recovered" if hit else "missed"))
+            for f in found:
+                if not any(abs(f / pc - 1) < 0.02 or abs(f * 2 / pc - 1) < 0.02 for pc in ps):
+                    multi_pts.append(dict(tic=int(tic), pcat=float(f), pfound=float(f), status="extra"))
+    (SITE / "data" / "v13_multi.json").write_text(json.dumps(multi_pts))
+    if a.skip_folded and (SITE / "data" / "v13_folded.json").exists():
+        pass
+    else:
+        (SITE / "data" / "v13_folded.json").write_text(json.dumps(folded_json()))
 
     sim_cols = ["label", "tic", "period", "S", "rp_earth", "fit_b", "fit_aR", "depth_odd", "depth_even", "verdict", "fwd_recovered"]
     sim_html = _table(sims, [c for c in sim_cols if c in sims.columns],
@@ -71,56 +165,151 @@ def main():
                            "sde": lambda v: f"{v:.1f}" if pd.notna(v) else "",
                            "depth": lambda v: f"{v*1e6:.0f}"}) if len(top) else "<p>Screen not started.</p>"
 
-    page = f"""<!DOCTYPE html>
+    page = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Astrolab v1.3 — USP &amp; second-planet search</title>
+<title>Astrolab v1.3 — USP &amp; second-planet search (interactive)</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 <style>
- body{{font-family:system-ui,sans-serif;margin:2rem auto;max-width:1000px;padding:0 1rem;color:#1a1a1a;line-height:1.5}}
- h1{{font-size:1.5rem}} h2{{margin-top:2rem}}
- img{{max-width:100%;border:1px solid #ddd;border-radius:6px}}
- table{{border-collapse:collapse;font-size:.85rem;margin:.5rem 0}} th,td{{border:1px solid #ccc;padding:4px 8px;text-align:right}}
- th{{background:#f0f3f7}} td:first-child,th:first-child{{text-align:left}}
- .verdict{{background:#eef6ee;border:1px solid #b5d8b5;border-radius:6px;padding:.6rem 1rem}}
- .muted{{color:#666;font-size:.85rem}} progress{{width:100%;height:1.2rem}}
+ body{font-family:system-ui,sans-serif;margin:2rem auto;max-width:1060px;padding:0 1rem;color:#1a1a1a;line-height:1.5}
+ h1{font-size:1.5rem} h2{margin-top:2rem}
+ img{max-width:100%;border:1px solid #ddd;border-radius:6px}
+ table{border-collapse:collapse;font-size:.85rem;margin:.5rem 0} th,td{border:1px solid #ccc;padding:4px 8px;text-align:right}
+ th{background:#f0f3f7} td:first-child,th:first-child{text-align:left}
+ .verdict{background:#eef6ee;border:1px solid #b5d8b5;border-radius:6px;padding:.6rem 1rem}
+ .muted{color:#666;font-size:.85rem} progress{width:100%;height:1.2rem}
+ .controls{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.4rem 0}
+ button.tog{border:1px solid #999;background:#fff;border-radius:4px;padding:.25rem .6rem;cursor:pointer}
+ button.tog[aria-pressed="false"]{opacity:.45;text-decoration:line-through}
+ select,input[type=range]{font-size:1rem}
 </style></head><body>
 <p><a href="index.html">← Astrolab home</a></p>
 <h1>v1.3 search tracks: ultra-short-period &amp; second planets</h1>
-<p class="muted">Generated {now} · sector-70 USP screen in progress · regenerate with <code>python -m scripts.v13_site</code></p>
+<p class="muted">Interactive page — hover for values, drag to zoom, scroll to zoom, double-click to reset.
+Generated __NOW__ · sector-70 USP screen in progress.</p>
 <div class="verdict"><strong>Verdict:</strong> the new tracks recover planets the registered search cannot represent —
 TOI-2431 b (P=0.224 d), K2-141, TOI-4527.01 (USP, cross-confirmed in TOI/pscomppars) and second planets
 HD 25463 b+c, K2-285 b+c — with injections, inverted nulls and a 160-star field search bounding
-false alarms. No new planet is claimed from the field sample; top hits vet as sinusoids/EBs.
-See <code>docs/V13_VALIDATION_2026-12-13.md</code> in the repository.</div>
+false alarms. No new planet is claimed from the field sample; top hits vet as sinusoids/EBs.</div>
 
-<h2>Folded light curves</h2>
-<img src="assets/v13_folded_candidates.png" alt="Folded light curves: two recovered USP controls, EB suspect, sinusoid">
-<h2>S distributions &amp; inverted nulls</h2>
-<img src="assets/v13_S_distributions.png" alt="Field S distribution and real vs inverted S for USP controls">
-<h2>Second-planet recovery</h2>
-<img src="assets/v13_multi_recovery.png" alt="Catalogue vs found periods for multi-planet systems">
+<h2>Folded light curves (interactive)</h2>
+<div class="controls"><label>Candidate <select id="cand-sel"></select></label>
+<button class="tog" data-trace="box" aria-pressed="true">box</button>
+<button class="tog" data-trace="batman" aria-pressed="true">batman</button>
+<button class="tog" data-trace="sine" aria-pressed="true">sine</button>
+<span class="muted">Click a legend entry or these buttons to toggle models; drag a box to zoom into the transit.</span></div>
+<div id="folded"></div>
+
+<h2>S distributions &amp; inverted nulls (interactive)</h2>
+<div class="controls"><label>Threshold S <input id="thr" type="range" min="4" max="16" step="0.25" value="11"> <b id="thr-val">11.0</b></label>
+<span class="muted">Stars above the line in the left panel would pass this provisional cut (screening values).</span></div>
+<div id="sdist"></div>
+<div id="ctlbars"></div>
+
+<h2>Second-planet recovery (interactive)</h2>
+<div id="multi"></div>
+
+<h2>Sector 70 screen scatter (interactive)</h2>
+<div id="screen"></div>
+<p class="muted">Hover any point for TIC / period / S. Colour = above provisional threshold.
+Snapshot at generation time; regenerate with <code>python -m scripts.v13_site</code>.</p>
+<progress id="prog" max="__TOTAL__" value="__DONE__"></progress>
+<p><span id="prog-text">__DONE__ / __TOTAL__ stars screened</span> · <span id="gen"></span></p>
+
 <h2>Candidate simulations (batman vs sine vs EB-at-2P)</h2>
-{sim_html}
-<p class="muted">chi² comparison plus odd/even depths decide the verdict column; every fitted candidate was
-forward-injected into a quiet host (TIC 2733409) and recovered by the USP branch (<code>fwd_recovered</code>).</p>
+__SIMTABLE__
+<p class="muted">Every fitted candidate was forward-injected into a quiet host and recovered by the USP branch.</p>
 
-<h2>Sector 70 USP screen — live progress (at generation time)</h2>
-<p><span id="prog-text">{n_done} / {a.sector_total} stars</span></p>
-<progress id="prog" max="{a.sector_total}" value="{n_done}"></progress>
-<h3>Top screen hits so far (unvetted — inverted-null + odd/even vetting pending)</h3>
-{top_html}
-<p class="muted">Screening pass without prewhitening; hits get full re-runs. Thresholds are provisional
-(not a registration): see the validation doc. <span id="gen"></span></p>
+<h2>Static figures (print/fallback)</h2>
+<img src="assets/v13_folded_candidates.png" alt="Folded light curves"><br>
+<img src="assets/v13_S_distributions.png" alt="S distributions"><br>
+<img src="assets/v13_multi_recovery.png" alt="Recovery scatter">
 <script>
-async function refresh(){{try{{const r=await fetch('data/v13_status.json');const s=await r.json();
+const CFG={responsive:true, displaylogo:false};
+let folded=[];
+async function loadFolded(){
+ const r=await fetch('data/v13_folded.json'); folded=await r.json();
+ const sel=document.getElementById('cand-sel');
+ folded.forEach((c,i)=>{const o=document.createElement('option');o.value=i;o.textContent=c.label+' (TIC '+c.tic+')';sel.appendChild(o);});
+ sel.onchange=()=>drawFolded(+sel.value); drawFolded(0);
+ document.querySelectorAll('button.tog').forEach(b=>b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';
+   b.setAttribute('aria-pressed',on); toggleTrace(b.dataset.trace,on);});
+}
+function traces(c){
+ const t=[{x:c.x,y:c.y,error_y:{type:'data',array:c.e,visible:true},mode:'markers',name:'folded (binned)',marker:{color:'#333',size:5}}];
+ if(c.box_y) t.push({x:c.box_x,y:c.box_y,mode:'lines',name:'box',line:{color:'#c0392b',width:2}});
+ if(c.batman_y) t.push({x:c.box_x,y:c.batman_y,mode:'lines',name:'batman',line:{color:'#2471a3',dash:'dash'}});
+ if(c.sine_y) t.push({x:c.box_x,y:c.sine_y,mode:'lines',name:'sine',line:{color:'#229954'}});
+ return t;
+}
+function drawFolded(i){
+ const c=folded[i]; const vis={box:true,batman:true,sine:true};
+ document.querySelectorAll('button.tog').forEach(b=>{vis[b.dataset.trace]=b.getAttribute('aria-pressed')==='true';});
+ const tr=traces(c).filter(t=>t.name==='folded (binned)'||vis[t.name]);
+ Plotly.react('folded',tr,{title:c.label+' — P='+c.period.toFixed(5)+' d, S='+c.S.toFixed(1),
+  xaxis:{title:'phase offset (d)'},yaxis:{title:'rel. flux'},legend:{orientation:'h'}},CFG);
+}
+function toggleTrace(name,on){
+ const c=folded[document.getElementById('cand-sel').value];
+ Plotly.react('folded',traces(c).filter(t=>t.name==='folded (binned)'||({box:name==='box'?on:true,batman:name==='batman'?on:true,sine:name==='sine'?on:true}[t.name])),
+  {title:c.label+' — P='+c.period.toFixed(5)+' d, S='+c.S.toFixed(1),xaxis:{title:'phase offset (d)'},yaxis:{title:'rel. flux'},legend:{orientation:'h'}},CFG);
+ document.querySelectorAll('button.tog').forEach(b=>{if(b.dataset.trace!==name)return;});
+}
+async function loadS(){
+ const r=await fetch('data/v13_field.json'); const d=await r.json();
+ const draw=(thr)=>{
+  Plotly.react('sdist',[{x:d.S,type:'histogram',nbinsx:30,marker:{color:'#2471a3'},name:'160 field stars'},
+   {x:[thr,thr],y:[0,60],mode:'lines',line:{color:'#c0392b',dash:'dash'},name:'threshold'}],
+   {title:'Field screen S distribution',xaxis:{title:'rank-1 S'},yaxis:{title:'stars'},bargap:0.05,
+    shapes:[{type:'line',x0:5.7,x1:5.7,y0:0,y1:60,line:{color:'#111',dash:'dot'}}]},CFG);
+  document.getElementById('thr-val').textContent=Number(thr).toFixed(2);
+  const above=d.S.filter(s=>s>=thr).length;
+  document.getElementById('thr-val').textContent=Number(thr).toFixed(2)+' ('+above+'/'+d.S.length+' above)';
+ };
+ const rng=document.getElementById('thr'); rng.oninput=()=>draw(+rng.value); draw(+rng.value);
+ const x=d.controls.map(c=>String(c.tic).slice(-6));
+ Plotly.react('ctlbars',[
+  {x:x,y:d.controls.map(c=>c.real),type:'bar',name:'real',marker:{color:'#2471a3'}},
+  {x:x,y:d.controls.map(c=>c.inv),type:'bar',name:'inverted null',marker:{color:'#c0392b'}}],
+  {title:'USP controls: real vs inverted S',xaxis:{title:'TIC (last 6 digits)'},yaxis:{title:'rank-1 S'},barmode:'group'},CFG);
+}
+async function loadMulti(){
+ const r=await fetch('data/v13_multi.json'); const pts=await r.json();
+ const by=s=>pts.filter(p=>p.status===s);
+ const mk=(arr,color,mark)=>({x:arr.map(p=>p.pcat),y:arr.map(p=>p.pfound||p.pcat),mode:'markers',name:arr[0]&&arr[0].status,
+   marker:{color,symbol:mark,size:11,line:{color:'#111'}},text:arr.map(p=>'TIC '+p.tic+' catalogue '+p.pcat+' d'),
+   hovertemplate:'%{text}<br>found %{y:.3f} d<extra></extra>'});
+ Plotly.react('multi',[mk(by('recovered'),'#2471a3','circle'),mk(by('missed'),'#c0392b','x'),mk(by('extra'),'#888','square'),
+  {x:[0.5,60],y:[0.5,60],mode:'lines',line:{color:'#111',dash:'dash'},name:'1:1'}],
+  {title:'Iterative search: catalogue vs found periods',xaxis:{title:'catalogue period (d)',type:'log'},
+   yaxis:{title:'found period (d)',type:'log'},legend:{orientation:'h'}},CFG);
+}
+async function loadScreen(){
+ const r=await fetch('data/v13_screen.json'); const pts=await r.json();
+ const lo=pts.filter(p=>p.S<11), hi=pts.filter(p=>p.S>=11);
+ const mk=(arr,color,name)=>({x:arr.map(p=>p.period),y:arr.map(p=>p.S),mode:'markers',name,
+   marker:{color,size:6,opacity:.75},text:arr.map(p=>'TIC '+p.tic+'<br>P='+p.period.toFixed(4)+' d<br>S='+p.S.toFixed(1)),
+   hovertemplate:'%{text}<extra></extra>'});
+ Plotly.react('screen',[mk(lo,'#2471a3','S<11'),mk(hi,'#e67e22','S>=11')],
+  {title:'Sector 70 USP screen: S vs period ('+pts.length+' stars so far)',
+   xaxis:{title:'period (d)',type:'log'},yaxis:{title:'S',type:'log'},
+   shapes:[{type:'line',x0:0.18,x1:1.0,y0:11,y1:11,line:{color:'#c0392b',dash:'dash'}}],legend:{orientation:'h'}},CFG);
+}
+async function refreshProg(){try{const r=await fetch('data/v13_status.json');const s=await r.json();
  document.getElementById('prog').value=s.stars_done;
- document.getElementById('prog-text').textContent=s.stars_done+' / '+s.stars_total+' stars';
- document.getElementById('gen').textContent='Status generated '+s.generated_at;}}catch(e){{}}}}
-refresh(); setInterval(refresh,30000);
+ document.getElementById('prog-text').textContent=s.stars_done+' / '+s.stars_total+' stars screened';
+ document.getElementById('gen').textContent='status generated '+s.generated_at;}catch(e){}}
+loadFolded(); loadS(); loadMulti(); loadScreen(); refreshProg(); setInterval(refreshProg,30000);
 </script>
 </body></html>"""
+    sim_cols = ["label", "tic", "period", "S", "rp_earth", "fit_b", "fit_aR", "depth_odd", "depth_even", "verdict", "fwd_recovered"]
+    sim_html = _table(sims, [c for c in sim_cols if c in sims.columns],
+                      fmt={"period": lambda v: f"{v:.5f}", "S": lambda v: f"{v:.1f}",
+                           "rp_earth": lambda v: f"{v:.2f}", "depth_odd": lambda v: f"{v*1e6:.0f}",
+                           "depth_even": lambda v: f"{v*1e6:.0f}"}) if len(sims) else "<p>No simulations yet.</p>"
+    page = (page.replace("__NOW__", now).replace("__TOTAL__", str(a.sector_total))
+            .replace("__DONE__", str(n_done)).replace("__SIMTABLE__", sim_html))
     (SITE / "v13.html").write_text(page)
-    (SITE / "data" / "v13_status.json").write_text(json.dumps(status, indent=1))
-    print(f"wrote {SITE/'v13.html'} (screen {n_done}/{a.sector_total})")
+    print(f"wrote {SITE/'v13.html'} (screen {n_done}/{a.sector_total}); interactive JSONs in site/data/")
 
 
 if __name__ == "__main__":
