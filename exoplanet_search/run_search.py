@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""TESS transit search: manifest -> download -> detrend+BLS per star (Dask) -> vet -> cross-match -> plots.
+"""Legacy v1.0 demo path (not the registered search; use `python -m exosearch.v11.run`).
+
+TESS transit search: manifest -> download -> detrend+BLS per star (Dask) -> vet -> cross-match -> plots.
 
 Examples
   # local CPU run, 8 polite workers
