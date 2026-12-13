@@ -150,6 +150,15 @@ def main():
                 if not any(abs(f / pc - 1) < 0.02 or abs(f * 2 / pc - 1) < 0.02 for pc in ps):
                     multi_pts.append(dict(tic=int(tic), pcat=float(f), pfound=float(f), status="extra"))
     (SITE / "data" / "v13_multi.json").write_text(json.dumps(multi_pts))
+    sims3d = []
+    for r in sims.itertuples():
+        sims3d.append(dict(tic=int(r.tic), label=str(r.label), period=float(r.period), t0=float(r.t0),
+                           depth=float(r.depth), rp_rs=float(np.sqrt(max(r.depth, 0.0))),
+                           aR=float(r.fit_aR) if pd.notna(r.fit_aR) else 8.0,
+                           b=float(r.fit_b) if pd.notna(r.fit_b) else 0.3,
+                           rp_earth=float(r.rp_earth) if pd.notna(r.rp_earth) else None,
+                           verdict=("planet (control; odd/even equal)" if "control" in str(r.label) else str(r.verdict))))
+    (SITE / "data" / "v13_sims3d.json").write_text(json.dumps(sims3d))
     if a.skip_folded and (SITE / "data" / "v13_folded.json").exists():
         pass
     else:
@@ -169,6 +178,7 @@ def main():
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Astrolab v1.3 — USP &amp; second-planet search (interactive)</title>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <style>
  body{font-family:system-ui,sans-serif;margin:2rem auto;max-width:1060px;padding:0 1rem;color:#1a1a1a;line-height:1.5}
  h1{font-size:1.5rem} h2{margin-top:2rem}
@@ -215,6 +225,18 @@ false alarms. No new planet is claimed from the field sample; top hits vet as si
 poll the running screen every 5 s; on GitHub Pages they show the last generated snapshot.</p>
 <progress id="prog" max="__TOTAL__" value="__DONE__"></progress>
 <p><span id="prog-text">__DONE__ / __TOTAL__ stars screened</span> · <span id="gen"></span></p>
+
+<h2>3D star + planet (from the fitted simulations)</h2>
+<div class="controls">
+ <label>Candidate <select id="sim3d-sel"></select></label>
+ <button id="sim3d-play" class="tog" aria-pressed="true">⏸ pause</button>
+ <label>speed <input id="sim3d-speed" type="range" min="0.1" max="5" step="0.1" value="1"> orbits/min</label>
+ <label><input id="sim3d-exagg" type="checkbox" checked> exaggerate planet size ×4</label>
+ <label><input id="sim3d-chord" type="checkbox" checked> transit chord (b)</label>
+ <span class="muted">Drag to orbit the camera. Planet size exaggerated for visibility (true R<sub>p</sub>/R<sub>★</sub> in the table below); orbit radius = fitted a/R<sub>★</sub>, tilt from fitted b.</span>
+</div>
+<div id="sim3d" style="width:100%;height:460px;border:1px solid #ddd;border-radius:6px;background:#05070d"></div>
+<p class="muted" id="sim3d-read">loading 3D scene…</p>
 
 <h2>Candidate simulations (batman vs sine vs EB-at-2P)</h2>
 __SIMTABLE__
@@ -310,7 +332,85 @@ async function refreshProg(){
  if(s.stars_done!==lastN){lastN=s.stars_done;
    drawScreen(await fetchLive('live/screen.json','data/v13_screen.json'));}
 }
-loadFolded(); loadS(); loadMulti(); loadScreen(); refreshProg(); setInterval(refreshProg,5000);
+/* ---- 3D star+planet ---- */
+let sims3d=[], scene3, cam3, planet3, group3, chord3, playing=true, simT=0, lastT=performance.now();
+let az3=0.7, el3=0.32, dist3=18, cur3=null;
+function starTexture(){
+ const cv=document.createElement('canvas'); cv.width=512; cv.height=256; const g=cv.getContext('2d');
+ const grad=g.createLinearGradient(0,0,0,256); grad.addColorStop(0,'#ffd98a'); grad.addColorStop(.5,'#ffb84d'); grad.addColorStop(1,'#ff9e2c');
+ g.fillStyle=grad; g.fillRect(0,0,512,256);
+ for(let i=0;i<2600;i++){ g.fillStyle='rgba('+(200+Math.random()*55|0)+','+(120+Math.random()*80|0)+',40,'+(Math.random()*.35)+')';
+   g.beginPath(); g.arc(Math.random()*512,Math.random()*256,Math.random()*3+0.5,0,7); g.fill(); }
+ return new THREE.CanvasTexture(cv);
+}
+function buildSim3d(c){
+ if(group3){scene3.remove(group3);}
+ const exagg=document.getElementById('sim3d-exagg').checked?4:1;
+ const rp=Math.max(c.rp_rs*exagg,0.035);
+ group3=new THREE.Group();
+ const incl=Math.asin(Math.min(c.b/Math.max(c.aR,1.01),1));
+ group3.rotation.x=-incl;
+ const pts=[]; for(let i=0;i<=180;i++){const a=i/180*2*Math.PI; pts.push(new THREE.Vector3(c.aR*Math.cos(a),0,c.aR*Math.sin(a)));}
+ const orbit=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x88aaff,transparent:true,opacity:.65}));
+ group3.add(orbit);
+ const chordPts=[new THREE.Vector3(-1.6,0,c.aR),new THREE.Vector3(1.6,0,c.aR)];
+ chord3=new THREE.Line(new THREE.BufferGeometry().setFromPoints(chordPts),new THREE.LineBasicMaterial({color:0xff5533}));
+ chord3.visible=document.getElementById('sim3d-chord').checked; group3.add(chord3);
+ planet3=new THREE.Mesh(new THREE.SphereGeometry(rp,32,24),new THREE.MeshStandardMaterial({color:0x7fb2e5,roughness:.55,metalness:.1}));
+ group3.add(planet3); scene3.add(group3);
+ dist3=(c.aR+2.2)*1.35; cur3=c;
+ document.getElementById('sim3d-read').textContent=c.label+' — P='+c.period.toFixed(5)+' d, a/R*='+c.aR.toFixed(1)+
+   ', b='+c.b.toFixed(2)+', Rp='+(c.rp_earth!=null?c.rp_earth.toFixed(2)+' R⊕':'?')+', verdict: '+c.verdict;
+}
+async function init3D(){
+ const r=await fetch('data/v13_sims3d.json'); sims3d=await r.json();
+ const el=document.getElementById('sim3d');
+ scene3=new THREE.Scene();
+ cam3=new THREE.PerspectiveCamera(52,el.clientWidth/460,0.1,1000);
+ const ren=new THREE.WebGLRenderer({antialias:true}); ren.setSize(el.clientWidth,460); el.appendChild(ren.domElement);
+ const star=new THREE.Mesh(new THREE.SphereGeometry(1,48,32),new THREE.MeshStandardMaterial({map:starTexture(),emissive:0x442200,roughness:.9}));
+ scene3.add(star);
+ scene3.add(new THREE.AmbientLight(0xffffff,.55));
+ const key=new THREE.PointLight(0xffffff,1.6); key.position.set(6,4,8); scene3.add(key);
+ const sel=document.getElementById('sim3d-sel');
+ sims3d.forEach((c,i)=>{const o=document.createElement('option');o.value=i;o.textContent=c.label+' (TIC '+c.tic+')';sel.appendChild(o);});
+ sel.onchange=()=>buildSim3d(sims3d[+sel.value]);
+ document.getElementById('sim3d-exagg').onchange=()=>buildSim3d(cur3);
+ document.getElementById('sim3d-chord').onchange=e=>{if(chord3)chord3.visible=e.target.checked;};
+ const pb=document.getElementById('sim3d-play');
+ pb.onclick=()=>{playing=!playing; pb.textContent=playing?'⏸ pause':'▶ play'; pb.setAttribute('aria-pressed',playing);};
+ let drag=false,lx=0,ly=0;
+ ren.domElement.addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;ly=e.clientY;ren.domElement.setPointerCapture(e.pointerId);});
+ ren.domElement.addEventListener('pointermove',e=>{if(!drag)return; az3-=(e.clientX-lx)*0.008; el3+=(e.clientY-ly)*0.008;
+   el3=Math.max(-1.4,Math.min(1.4,el3)); lx=e.clientX; ly=e.clientY;});
+ ren.domElement.addEventListener('pointerup',()=>drag=false);
+ window.addEventListener('resize',()=>{cam3.aspect=el.clientWidth/460; cam3.updateProjectionMatrix(); ren.setSize(el.clientWidth,460);});
+ buildSim3d(sims3d[0]);
+ const read=document.getElementById('sim3d-read');
+ (function tick(now){
+   requestAnimationFrame(tick);
+   const dt=Math.min((now-lastT)/1000,0.1); lastT=now;
+   if(playing&&cur3) simT+=dt*parseFloat(document.getElementById('sim3d-speed').value)/60*cur3.period;
+   if(cur3&&planet3){
+     const th=Math.PI/2-2*Math.PI*((simT-cur3.t0)/cur3.period);
+     planet3.position.set(cur3.aR*Math.cos(th),0,cur3.aR*Math.sin(th));
+     planet3.updateWorldMatrix(true,false);
+     const wp=new THREE.Vector3(); planet3.getWorldPosition(wp);
+     const camDir=new THREE.Vector3(); cam3.getWorldDirection(camDir);
+     const along=wp.dot(camDir.clone().negate());
+     const sky=wp.clone().sub(camDir.clone().multiplyScalar(wp.dot(camDir)));
+     const sep=sky.length();
+     const inTr=along>0&&sep<1+cur3.rp_rs*2;
+     read.textContent=cur3.label+' — P='+cur3.period.toFixed(5)+' d, a/R*='+cur3.aR.toFixed(1)+', b='+cur3.b.toFixed(2)+
+       (cur3.rp_earth!=null?', Rp='+cur3.rp_earth.toFixed(2)+' R⊕':'')+', verdict: '+cur3.verdict+
+       ' | projected separation '+sep.toFixed(2)+' R★'+(inTr?' — IN TRANSIT':'');
+     planet3.material.emissive=new THREE.Color(inTr?0xaa3300:0x000000);
+   }
+   cam3.position.set(dist3*Math.cos(el3)*Math.sin(az3),dist3*Math.sin(el3),dist3*Math.cos(el3)*Math.cos(az3));
+   cam3.lookAt(0,0,0); ren.render(scene3,cam3);
+ })(performance.now());
+}
+loadFolded(); loadS(); loadMulti(); loadScreen(); refreshProg(); setInterval(refreshProg,5000); init3D();
 </script>
 </body></html>"""
     sim_cols = ["label", "tic", "period", "S", "rp_earth", "fit_b", "fit_aR", "depth_odd", "depth_even", "verdict", "fwd_recovered"]
