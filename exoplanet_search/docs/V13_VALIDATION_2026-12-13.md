@@ -10,7 +10,17 @@ cannot — P<0.5 d planets (grid floor) and second planets (one-peak storage).
 Runner: `scripts/v13_validate.py`; raw rows in the run output
 (`v13_rows.csv`, 79 rows). Controls independently verified against local
 ExoFOP/pscomppars (TOI-4522.01 is FP, TOI-5320.01 APC — signals recovered,
-dispositions caveat them).
+dispositions caveat them). Figures: `scripts/v13_plots.py` →
+`docs/figures/v13_*.png`; candidate model simulations:
+`scripts/v13_simulate.py` (batman vs sine vs EB-at-2P chi² + forward
+injection into a quiet host — controls classify planet, TIC 4619242 EB,
+field sinusoids sine; forward-sims all recovered).
+
+![Folded light curves: two recovered USP controls, the EB suspect, and a sinusoid](figures/v13_folded_candidates.png)
+
+![Left: 160-star field screen S distribution with provisional threshold. Right: USP controls real vs inverted S — failures (278.01, 5530.01) have inverted ≈ real](figures/v13_S_distributions.png)
+
+![Iterative search catalogue vs found periods for the 7 multi systems](figures/v13_multi_recovery.png)
 
 ## 1. Injections (hypothesis test, old vs new)
 
