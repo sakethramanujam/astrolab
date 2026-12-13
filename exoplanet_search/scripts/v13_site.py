@@ -211,7 +211,8 @@ false alarms. No new planet is claimed from the field sample; top hits vet as si
 <h2>Sector 70 screen scatter (interactive)</h2>
 <div id="screen"></div>
 <p class="muted">Hover any point for TIC / period / S. Colour = above provisional threshold.
-Snapshot at generation time; regenerate with <code>python -m scripts.v13_site</code>.</p>
+<strong>Live:</strong> on the local server (<code>scripts.v13_live_server</code>) this scatter and the progress bar
+poll the running screen every 5 s; on GitHub Pages they show the last generated snapshot.</p>
 <progress id="prog" max="__TOTAL__" value="__DONE__"></progress>
 <p><span id="prog-text">__DONE__ / __TOTAL__ stars screened</span> · <span id="gen"></span></p>
 
@@ -283,8 +284,7 @@ async function loadMulti(){
   {title:'Iterative search: catalogue vs found periods',xaxis:{title:'catalogue period (d)',type:'log'},
    yaxis:{title:'found period (d)',type:'log'},legend:{orientation:'h'}},CFG);
 }
-async function loadScreen(){
- const r=await fetch('data/v13_screen.json'); const pts=await r.json();
+function drawScreen(pts){
  const lo=pts.filter(p=>p.S<11), hi=pts.filter(p=>p.S>=11);
  const mk=(arr,color,name)=>({x:arr.map(p=>p.period),y:arr.map(p=>p.S),mode:'markers',name,
    marker:{color,size:6,opacity:.75},text:arr.map(p=>'TIC '+p.tic+'<br>P='+p.period.toFixed(4)+' d<br>S='+p.S.toFixed(1)),
@@ -294,11 +294,23 @@ async function loadScreen(){
    xaxis:{title:'period (d)',type:'log'},yaxis:{title:'S',type:'log'},
    shapes:[{type:'line',x0:0.18,x1:1.0,y0:11,y1:11,line:{color:'#c0392b',dash:'dash'}}],legend:{orientation:'h'}},CFG);
 }
-async function refreshProg(){try{const r=await fetch('data/v13_status.json');const s=await r.json();
+async function fetchLive(path,fallback){
+ try{const r=await fetch(path,{cache:'no-store'}); if(!r.ok) throw 0; return await r.json();}
+ catch(e){const r=await fetch(fallback); return await r.json();}
+}
+async function loadScreen(){
+ drawScreen(await fetchLive('live/screen.json','data/v13_screen.json'));
+}
+let lastN=-1;
+async function refreshProg(){
+ const s=await fetchLive('live/status.json','data/v13_status.json');
  document.getElementById('prog').value=s.stars_done;
  document.getElementById('prog-text').textContent=s.stars_done+' / '+s.stars_total+' stars screened';
- document.getElementById('gen').textContent='status generated '+s.generated_at;}catch(e){}}
-loadFolded(); loadS(); loadMulti(); loadScreen(); refreshProg(); setInterval(refreshProg,30000);
+ document.getElementById('gen').textContent='status updated '+(s.updated_at||s.generated_at);
+ if(s.stars_done!==lastN){lastN=s.stars_done;
+   drawScreen(await fetchLive('live/screen.json','data/v13_screen.json'));}
+}
+loadFolded(); loadS(); loadMulti(); loadScreen(); refreshProg(); setInterval(refreshProg,5000);
 </script>
 </body></html>"""
     sim_cols = ["label", "tic", "period", "S", "rp_earth", "fit_b", "fit_aR", "depth_odd", "depth_even", "verdict", "fwd_recovered"]
