@@ -188,6 +188,11 @@ def main():
  .verdict{background:#eef6ee;border:1px solid #b5d8b5;border-radius:6px;padding:.6rem 1rem}
  .muted{color:#666;font-size:.85rem} progress{width:100%;height:1.2rem}
  .controls{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.4rem 0}
+ .plotdiv{position:relative;height:430px;z-index:1;margin-bottom:1rem}
+ .sticky-controls{position:sticky;top:0;z-index:30;background:#fff;padding:.55rem 0;border-bottom:2px solid #2471a3}
+ #sim3d{position:relative;overflow:hidden;height:460px}
+ #sim3d canvas{display:block}
+ section{margin-bottom:2rem}
  button.tog{border:1px solid #999;background:#fff;border-radius:4px;padding:.25rem .6rem;cursor:pointer}
  button.tog[aria-pressed="false"]{opacity:.45;text-decoration:line-through}
  select,input[type=range]{font-size:1rem}
@@ -207,19 +212,19 @@ false alarms. No new planet is claimed from the field sample; top hits vet as si
 <button class="tog" data-trace="batman" aria-pressed="true">batman</button>
 <button class="tog" data-trace="sine" aria-pressed="true">sine</button>
 <span class="muted">Click a legend entry or these buttons to toggle models; drag a box to zoom into the transit.</span></div>
-<div id="folded"></div>
+<div id="folded" class="plotdiv"></div>
 
 <h2>S distributions &amp; inverted nulls (interactive)</h2>
 <div class="controls"><label>Threshold S <input id="thr" type="range" min="4" max="16" step="0.25" value="11"> <b id="thr-val">11.0</b></label>
 <span class="muted">Stars above the line in the left panel would pass this provisional cut (screening values).</span></div>
-<div id="sdist"></div>
-<div id="ctlbars"></div>
+<div id="sdist" class="plotdiv"></div>
+<div id="ctlbars" class="plotdiv"></div>
 
 <h2>Second-planet recovery (interactive)</h2>
-<div id="multi"></div>
+<div id="multi" class="plotdiv"></div>
 
 <h2>Sector 70 screen scatter (interactive)</h2>
-<div id="screen"></div>
+<div id="screen" class="plotdiv"></div>
 <p class="muted">Hover any point for TIC / period / S. Colour = above provisional threshold.
 <strong>Live:</strong> on the local server (<code>scripts.v13_live_server</code>) this scatter and the progress bar
 poll the running screen every 5 s; on GitHub Pages they show the last generated snapshot.</p>
@@ -227,7 +232,7 @@ poll the running screen every 5 s; on GitHub Pages they show the last generated 
 <p><span id="prog-text">__DONE__ / __TOTAL__ stars screened</span> · <span id="gen"></span></p>
 
 <h2>3D star + planet (from the fitted simulations)</h2>
-<div class="controls">
+<div class="controls sticky-controls">
  <label>Candidate <select id="sim3d-sel"></select></label>
  <button id="sim3d-play" class="tog" aria-pressed="true">⏸ pause</button>
  <label>speed <input id="sim3d-speed" type="range" min="0.1" max="5" step="0.1" value="1"> orbits/min</label>
@@ -235,7 +240,7 @@ poll the running screen every 5 s; on GitHub Pages they show the last generated 
  <label><input id="sim3d-chord" type="checkbox" checked> transit chord (b)</label>
  <span class="muted">Drag to orbit the camera. Planet size exaggerated for visibility (true R<sub>p</sub>/R<sub>★</sub> in the table below); orbit radius = fitted a/R<sub>★</sub>, tilt from fitted b.</span>
 </div>
-<div id="sim3d" style="width:100%;height:460px;border:1px solid #ddd;border-radius:6px;background:#05070d"></div>
+<div id="sim3d" style="width:100%;border:1px solid #ddd;border-radius:6px;background:#05070d"></div>
 <p class="muted" id="sim3d-read">loading 3D scene…</p>
 
 <h2>Candidate simulations (batman vs sine vs EB-at-2P)</h2>
@@ -365,6 +370,7 @@ function buildSim3d(c){
 async function init3D(){
  const r=await fetch('data/v13_sims3d.json'); sims3d=await r.json();
  const el=document.getElementById('sim3d');
+ if(el.clientWidth<50){requestAnimationFrame(init3D); return;}  // wait for layout so canvas sizes correctly
  scene3=new THREE.Scene();
  cam3=new THREE.PerspectiveCamera(52,el.clientWidth/460,0.1,1000);
  const ren=new THREE.WebGLRenderer({antialias:true}); ren.setSize(el.clientWidth,460); el.appendChild(ren.domElement);
