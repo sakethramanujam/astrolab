@@ -142,3 +142,29 @@ Remaining risks before any submission claim: centroid tests in the other
 sectors, Gaia-neighbour dilution at the combined ephemeris, and T8-scale
 null calibration. Sectors 59–62 screens are complete (similar EB-dominated
 hit spectra); 63/64/69 were running at time of writing.
+
+## 8. All-sector screens complete: 133 vetted → 54 centroid-clean → 5 clean fits
+
+Screens for sectors 59–64 and 69 completed (92,927 stars total with S70).
+Pooled xref (S≥8, clean depth): 10,798 rows, 830 period-match a
+TOI/CTOI/pscomppars object — including **35 unique known USP TOIs**
+(P<0.5 d) recovered by the USP branch across the sectors, a population the
+registered grid cannot represent at all.
+
+Unmatched hits (S≥11, depth<2%, duration off grid edge): 1,733 rows /
+1,314 unique TICs. Full vetting pass (`v13_vet_screen.py`): **133 pass**
+all filters. Of those, 42 are Prša+2022 EB-catalogue members and 1 is
+Kostov+2025 — excluded. Difference-image centroid tests
+(`v13_centroid_pass.py`, MAST TPFs): **54 pass** cleanly. Of the 54,
+**16 repeat at the same period in ≥2 screened sectors**.
+
+Joint ephemeris fits for the 16 (`v13_ephemeris.py`, packets in
+`docs/candidates_v13/`): the honest split is **5 clean non-grazing fits**
+(79803249: P=0.4398 d, 346 ppm, ~2.6 R⊕; 386161311: 0.9574 d, b=0.17;
+131743355: 0.9369 d, b=0.39; 80711765: 0.3231 d, b=0.56; 159332859:
+0.8963 d, b=0.63), **~10 grazing/degenerate fits** (b≈0.9–0.99, a/R\* at
+the bound — EB-suspect, packets flag them), **1 failed fit**
+(370881475, chi2red=29) and **1 bounds failure** (180540045). Combined
+with the 5 sector-70 candidates of §7, the submission-ready clean set is
+the 4 non-grazing S70 candidates plus these 5 (packets for all 15 fitted;
+grazing ones carry explicit EB-suspect flags).

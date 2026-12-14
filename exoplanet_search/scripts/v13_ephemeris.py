@@ -82,8 +82,9 @@ def fit_candidate(tic, P0, t00, dur0, label):
         return (f - m) / e
 
     x0 = np.array([P0, t00, k0, 8.0, 0.3])
-    lo = [P0 * 0.99, t00 - dur0, 0.003, 1.2, 0.0]
-    hi = [P0 * 1.01, t00 + dur0, 0.45, 60.0, 0.99]
+    lo = np.array([P0 * 0.99, t00 - dur0, 0.003, 1.2, 0.0])
+    hi = np.array([P0 * 1.01, t00 + dur0, 0.45, 60.0, 0.99])
+    x0 = np.clip(x0, lo + 1e-12, hi - 1e-12)
     sol = least_squares(resid, x0, bounds=(lo, hi), method="trf", x_scale=[P0, 1.0, 0.05, 5.0, 0.3])
     P, t0, k, aR, b = sol.x
     # covariance from Jacobian (scaled by reduced chi2)
@@ -165,7 +166,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="/tmp/opencode/v13/ephemerides.csv")
     ap.add_argument("--packets", default="docs/candidates_v13")
+    ap.add_argument("--cands", default=None, help="CSV with tic,period_full,t0,duration (centroid-pass output)")
     a = ap.parse_args()
+    cands = CANDS
+    if a.cands:
+        cdf = pd.read_csv(a.cands)
+        cands = [(int(r.tic), float(r.period_full), float(r.t0), float(r.duration), f"v13 cand {int(r.tic)}")
+                 for r in cdf.itertuples()]
     # measured per-sector depths (local searches, phase-aligned per sector) override
     # the drift-smeared median depth from the joint-fit point collection
     local_depth = {}
@@ -180,10 +187,20 @@ def main():
                 local_depth[int(r_.tic)] = float(np.median([local_depth[int(r_.tic)], float(r_.depth_full)]))
     except Exception:
         local_depth = {}
+    try:  # fallback measured depths for pooled candidates (best-sector full depth)
+        cp = pd.read_csv("/tmp/opencode/v13/allsectors_centroid_pass.csv")
+        for r_ in cp.itertuples():
+            local_depth.setdefault(int(r_.tic), float(r_.depth_full))
+    except Exception:
+        pass
     rows = []
-    for tic, P0, t00, dur0, label in CANDS:
+    for tic, P0, t00, dur0, label in cands:
         print(f"fitting {label} ...", flush=True)
-        r = fit_candidate(tic, P0, t00, dur0, label)
+        try:
+            r = fit_candidate(tic, P0, t00, dur0, label)
+        except Exception as exc:  # noqa: BLE001 - one bad fit must not lose the batch
+            print(f"  FAILED {label}: {type(exc).__name__}: {exc}", flush=True)
+            continue
         if tic in local_depth:
             r["depth_ppm"] = local_depth[tic] * 1e6
         rows.append(r)
