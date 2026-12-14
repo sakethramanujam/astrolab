@@ -59,7 +59,11 @@ def main():
     ap.add_argument("--sector", type=int, default=70)
     a = ap.parse_args()
     df = pd.read_csv(a.inp)
-    jobs = [(int(t), a.sector) for t in df.tic]
+    if "sector" in df.columns:  # pooled multi-sector input: vet each TIC once, at its best-S sector
+        df = df.sort_values("S", ascending=False).drop_duplicates("tic")
+        jobs = [(int(t), int(s)) for t, s in zip(df.tic, df.sector)]
+    else:
+        jobs = [(int(t), a.sector) for t in df.tic]
     with Pool(a.workers) as pool:
         rows = pool.map(_vet_one, jobs)
     out = pd.DataFrame(rows)
