@@ -21,6 +21,11 @@ from exosearch.v13 import search2
 from exosearch.v11 import settings
 
 CANDIDATES = [  # tic, label, period (d), t0, duration (d) — from screening/validation runs
+    (14226699, "v13 cand TIC 14226699 (5-sector)", 0.34987, 3209.29, 0.03),
+    (257218673, "v13 cand TIC 257218673 (3-sector)", 0.27750, 3209.05, 0.03),
+    (346539090, "v13 cand TIC 346539090 (3-sector)", 0.47472, 3209.71, 0.08),
+    (435880578, "v13 cand TIC 435880578 (4-sector)", 0.96941, 3209.67, 0.04),
+    (467783290, "v13 cand TIC 467783290 (3-sector)", 0.72947, 3209.23, 0.06),
     (258804746, "TOI-2431 b (control)", 0.22420, 3209.0, 0.03),
     (301235044, "K2-141/6835 (control)", 0.28037, 3209.0, 0.04),
     (4619242, "field top hit (EB suspect)", 0.71707, 3209.68, 0.06),

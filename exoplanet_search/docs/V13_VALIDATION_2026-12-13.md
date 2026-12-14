@@ -104,3 +104,41 @@ Failures (278.01 variability, 5530.01 symmetric signal, TIC 4619242 EB,
 4643/4647 misses) are detected by the vetting chain rather than published
 as planets. Next: T8 calibration (own nulls at scale) before any candidate
 claim; T2 pulsation fork for the sinusoidal field population.
+
+## 7. Sector-70 full screen + 5 multi-sector-confirmed candidates (added later same day)
+
+Full-sector USP screen (12,797 stars, `scripts/v13_run.py`, no-prewhiten
+screening pass): median S=5.3; 777 rows are detrend failures (depth>10%,
+excluded downstream); 816 clean-depth rows at S≥8, of which only 31
+period-match TOI/CTOI/pscomppars (the rest are EBs/variables, as expected).
+
+Vetting pass (`scripts/v13_vet_screen.py`) on the 116 unmatched hits with
+S≥11, depth<2%, duration off the grid edge — full-prewhiten re-run + inverted
+null + odd/even + sine-vs-box: **9 pass all filters**. Deep vetting
+(`scripts/v13_deepvet_candidates.py`): none are in Kostov+2025 or Prša+2022
+EB catalogues; difference-image centroids (S70 TPFs fetched from MAST) fail
+3 (22987989: 0.98 px @ 41σ; 118818822: 0.74 px @ 10σ; 337025682: darkest
+pixel 4.7 px away).
+
+Multi-sector confirmation (`scripts/v13_multisector.py` + per-sector local
+USP searches on MAST-downloaded SPOC light curves): fixed-ephemeris forced
+fits fail at distant sectors from period drift alone (phase smear over
+~2,000 cycles), but per-sector local searches at the candidate period
+confirm **5 of the 6 centroid-clean candidates at consistent depths**:
+
+| TIC | P (d) | Sectors confirming (local search, depth ppm) | Simulated verdict |
+|---|---|---|---|
+| 14226699 | 0.3499 | 42 (1470), 43 (1643), 44 (1146), 70 (1269), 71 (1467) | transit wins; odd/even 1417/1121 |
+| 257218673 | 0.2775 | 42 (1619), 43 (1672), 70 (1736) | transit≈EB2P tie, odd/even equal |
+| 346539090 | 0.4747 | 42 (11458), 70 (16037), 71 (16115) | tie, odd/even ~equal |
+| 435880578 | 0.9694 | 43 (5431), 44 (5034), 70 (6881), 71 (6765) | **transit chi² clear win** (3917 vs sine 5257) |
+| 467783290 | 0.7295 | 44 (1719), 70 (1732), 71 (1594) | transit wins; odd/even 1714/1749 |
+
+The sixth (257558789) has no other-sector TESS coverage at all — neither
+confirmable nor refutable from TESS data. All five confirmed candidates are
+forward-simulated into a quiet host and recovered by the USP branch
+(`scripts/v13_simulate.py`), and appear in the 3D viewer on the site page.
+Remaining risks before any submission claim: centroid tests in the other
+sectors, Gaia-neighbour dilution at the combined ephemeris, and T8-scale
+null calibration. Sectors 59–62 screens are complete (similar EB-dominated
+hit spectra); 63/64/69 were running at time of writing.
