@@ -42,7 +42,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-HARMONICS = (1.0, 2.0, 0.5, 3.0, 1.0 / 3.0)
+HARMONICS = (1.0, 2.0, 0.5, 3.0, 1.0 / 3.0, 4.0, 0.25, 5.0, 0.2, 6.0, 1.0 / 6.0)  # incl. P/5 aliases (USP-grid folds of 3-5 d signals)
 _ID_CANDIDATES = ("id", "toi", "ctoi", "pl_name", "TIC", "name", "pl_letter")
 
 

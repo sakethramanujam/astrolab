@@ -231,6 +231,12 @@ poll the running screen every 5 s; on GitHub Pages they show the last generated 
 <progress id="prog" max="__TOTAL__" value="__DONE__"></progress>
 <p><span id="prog-text">__DONE__ / __TOTAL__ stars screened</span> · <span id="gen"></span></p>
 
+<h2>Candidates for public vetting (Gaia DR4 + alias audited)</h2>
+__CANDTABLE__
+<p class="muted">Clean non-grazing fits first; grazing/degenerate fits flagged EB-suspect in their packets
+(<code>docs/candidates_v13/</code> in the repo, with paste-ready Planet Hunters TESS Talk drafts).
+Known TOI aliases at P/5 (467783290, 302798365, 159332859, 378227267, 463508231) are excluded here.</p>
+
 <h2>3D star + planet (from the fitted simulations)</h2>
 <div class="controls sticky-controls">
  <label>Candidate <select id="sim3d-sel"></select></label>
@@ -424,8 +430,27 @@ loadFolded(); loadS(); loadMulti(); loadScreen(); refreshProg(); setInterval(ref
                       fmt={"period": lambda v: f"{v:.5f}", "S": lambda v: f"{v:.1f}",
                            "rp_earth": lambda v: f"{v:.2f}", "depth_odd": lambda v: f"{v*1e6:.0f}",
                            "depth_even": lambda v: f"{v*1e6:.0f}"}) if len(sims) else "<p>No simulations yet.</p>"
+    # candidate table from ephemeris fits (alias-audited clean set)
+    alias_known = {467783290, 302798365, 159332859, 378227267, 463508231, 370881475}
+    cand_frames = []
+    for fn in (data / "ephemerides.csv", data / "ephemerides16.csv"):
+        if fn.exists():
+            cand_frames.append(pd.read_csv(fn))
+    if cand_frames:
+        cdf = pd.concat(cand_frames, ignore_index=True).drop_duplicates("tic")
+        cdf = cdf[~cdf.tic.astype(int).isin(alias_known)]
+        cdf["grazing"] = np.where((cdf.b > 0.8) | (cdf.aR < 2), "grazing?", "")
+        cdf = cdf.sort_values("b")
+        cand_html = _table(cdf, ["tic", "P", "t0_bjd", "duration_h", "depth_ppm", "rp_earth", "b", "grazing"],
+                           fmt={"P": lambda v: f"{v:.6f}", "t0_bjd": lambda v: f"{v:.5f}",
+                                "duration_h": lambda v: f"{v:.2f}", "depth_ppm": lambda v: f"{v:.0f}",
+                                "rp_earth": lambda v: f"{v:.2f}" if pd.notna(v) else "—",
+                                "b": lambda v: f"{v:.2f}"})
+    else:
+        cand_html = "<p>No ephemeris fits found.</p>"
     page = (page.replace("__NOW__", now).replace("__TOTAL__", str(a.sector_total))
-            .replace("__DONE__", str(n_done)).replace("__SIMTABLE__", sim_html))
+            .replace("__DONE__", str(n_done)).replace("__SIMTABLE__", sim_html)
+            .replace("__CANDTABLE__", cand_html))
     (SITE / "v13.html").write_text(page)
     print(f"wrote {SITE/'v13.html'} (screen {n_done}/{a.sector_total}); interactive JSONs in site/data/")
 

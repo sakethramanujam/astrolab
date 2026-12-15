@@ -168,3 +168,37 @@ the bound — EB-suspect, packets flag them), **1 failed fit**
 with the 5 sector-70 candidates of §7, the submission-ready clean set is
 the 4 non-grazing S70 candidates plus these 5 (packets for all 15 fitted;
 grazing ones carry explicit EB-suspect flags).
+
+## 9. Gaia DR4 cross-reference + alias audit (corrections to §7–8)
+
+Gaia DR4 (released 2026-12-02) tables downloaded via TAP:
+`gaiadr4.vari_planetary_transit` (1,007 events) and
+`gaiadr4.gaia_exoplanet_candidates` (9,595). `scripts/v13_gaia4_xref.py`
+cross-matches both directions by position (2″ cones on `gaiadr4.gaia_source`).
+
+- **Priority candidates:** 57 TICs position-matched to Gaia DR4 source_ids;
+  only 2 appear in the Gaia candidate catalogue (229400092 = HAT-P-59 b,
+  448744179 = TOI-3073.01), both at alias periods (see below).
+- **Reverse:** 185 of 963 Gaia transit systems position-match TICs in our
+  searched subset; 36 screen rows match a Gaia transit period at harmonics
+  {1,2,3} — after an integer-ratio (1–6) audit against TOI/pscomppars at
+  *either* period, **exactly one** clean joint detection remains:
+  TIC 369988687 (Gaia P=1.2031 d, ours 0.6015 d = Gaia/2, S=68). Deep vetting
+  resolves it as a **known Prša EB at P=2.406 d** (primary 11,524 ppm,
+  secondary 2,617 ppm at phase 0.5; Gaia candidate Gaia-TROI-01104 is marked
+  REJECTED). Correctly rejected by both pipelines.
+- **Alias audit (root-cause fix):** signals with true P≈3–5 d fold into the
+  <1 d USP grid at exactly P/5. My xref harmonic set stopped at 3, so
+  **20 of the 54 centroid-pass candidates are known TOI/pscomppars planets
+  at P/5 aliases** — including section-7 candidate 467783290 (TOI-3753.01)
+  and section-8 clean-fit 159332859 (TOI-2574.01). Those packets are now
+  annotated as known recoveries; `xref.HARMONICS` extended to 6.
+  Clean remaining: **34 centroid-pass**, **12 of the multi-sector 16**, and
+  **4 of the S70 five**. No candidate is submitted on the basis of the
+  pre-audit lists.
+
+Submission state: packets for the clean set are public in this repo and on
+the site page (candidate table below in §10). Formal community submission
+(Planet Hunters TESS Talk) requires the account holder to post — drafts are
+paste-ready in each packet. ExoFOP CTOI upload additionally requires a
+published paper first (current ExoFOP policy, verified 2026-12-13).

@@ -24,7 +24,7 @@
 <p><a href="index.html">← Astrolab home</a></p>
 <h1>v1.3 search tracks: ultra-short-period &amp; second planets</h1>
 <p class="muted">Interactive page — hover for values, drag to zoom, scroll to zoom, double-click to reset.
-Generated 2026-12-14T01:56:25Z · sector-70 USP screen in progress.</p>
+Generated 2026-12-15T03:22:53Z · sector-70 USP screen in progress.</p>
 <div class="verdict"><strong>Verdict:</strong> the new tracks recover planets the registered search cannot represent —
 TOI-2431 b (P=0.224 d), K2-141, TOI-4527.01 (USP, cross-confirmed in TOI/pscomppars) and second planets
 HD 25463 b+c, K2-285 b+c — with injections, inverted nulls and a 160-star field search bounding
@@ -54,6 +54,12 @@ false alarms. No new planet is claimed from the field sample; top hits vet as si
 poll the running screen every 5 s; on GitHub Pages they show the last generated snapshot.</p>
 <progress id="prog" max="12797" value="12797"></progress>
 <p><span id="prog-text">12797 / 12797 stars screened</span> · <span id="gen"></span></p>
+
+<h2>Candidates for public vetting (Gaia DR4 + alias audited)</h2>
+<table><thead><tr><th>tic</th><th>P</th><th>t0_bjd</th><th>duration_h</th><th>depth_ppm</th><th>rp_earth</th><th>b</th><th>grazing</th></tr></thead><tbody><tr><td>386161311</td><td>0.957404</td><td>2460015.02311</td><td>1.74</td><td>1411</td><td>6.10</td><td>0.17</td><td></td></tr><tr><td>257218673</td><td>0.277500</td><td>2460209.05440</td><td>0.30</td><td>1691</td><td>3.81</td><td>0.26</td><td></td></tr><tr><td>14226699</td><td>0.349871</td><td>2460209.29295</td><td>0.36</td><td>1368</td><td>6.55</td><td>0.27</td><td></td></tr><tr><td>79803249</td><td>0.439805</td><td>2459963.88860</td><td>0.50</td><td>346</td><td>2.55</td><td>0.38</td><td></td></tr><tr><td>131743355</td><td>0.936906</td><td>2459989.76384</td><td>0.94</td><td>491</td><td>3.69</td><td>0.39</td><td></td></tr><tr><td>80711765</td><td>0.323125</td><td>2459964.14538</td><td>0.41</td><td>1181</td><td>—</td><td>0.56</td><td></td></tr><tr><td>441726485</td><td>0.433183</td><td>2459912.30572</td><td>2.89</td><td>700</td><td>3.80</td><td>0.70</td><td>grazing?</td></tr><tr><td>346539090</td><td>0.474778</td><td>2460209.70731</td><td>3.83</td><td>14912</td><td>4.89</td><td>0.88</td><td>grazing?</td></tr><tr><td>388349729</td><td>0.530562</td><td>2459964.43556</td><td>2.75</td><td>8896</td><td>7.42</td><td>0.90</td><td>grazing?</td></tr><tr><td>457418232</td><td>0.721319</td><td>2460014.76590</td><td>2.49</td><td>1339</td><td>12.79</td><td>0.97</td><td>grazing?</td></tr><tr><td>149102762</td><td>0.738565</td><td>2460041.42057</td><td>3.58</td><td>2163</td><td>—</td><td>0.98</td><td>grazing?</td></tr><tr><td>435880578</td><td>0.969518</td><td>2460209.67707</td><td>2.09</td><td>6156</td><td>—</td><td>0.99</td><td>grazing?</td></tr><tr><td>306576958</td><td>0.413506</td><td>2460014.68539</td><td>1.90</td><td>1876</td><td>—</td><td>0.99</td><td>grazing?</td></tr><tr><td>348995211</td><td>0.345689</td><td>2460015.14571</td><td>1.05</td><td>1771</td><td>10.06</td><td>0.99</td><td>grazing?</td></tr></tbody></table>
+<p class="muted">Clean non-grazing fits first; grazing/degenerate fits flagged EB-suspect in their packets
+(<code>docs/candidates_v13/</code> in the repo, with paste-ready Planet Hunters TESS Talk drafts).
+Known TOI aliases at P/5 (467783290, 302798365, 159332859, 378227267, 463508231) are excluded here.</p>
 
 <h2>3D star + planet (from the fitted simulations)</h2>
 <div class="controls sticky-controls">
